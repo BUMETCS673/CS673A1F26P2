@@ -1,1 +1,4 @@
-/code/environment-self-check/
+# Local editor settings and obsolete local scratch project
+.idea/
+code/environment-self-check/
+.DS_Store
