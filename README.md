@@ -16,13 +16,7 @@ apps/web/                 Next.js application and its configuration
   scripts/                Test runner, data generation and live smoke checks
   docker/                 Nginx proxy configuration
   public/                 Public web assets
-docs/
-  development/            Docker and project maintenance instructions
-  features/               Saved-route and weather documentation
-  iterations/             Original course deliverables by iteration
-  images/                 Setup screenshots used in documentation
-  archive/                Historical implementation notes
-  team.md                 Team information
+doc/                      Original course deliverables (Iter0, etc.)
 demos/                    Demonstration recordings
 ```
 
@@ -51,8 +45,7 @@ npm run build
 ```
 
 The test command includes transit, itinerary, map, refresh and weather unit tests.
-Browser checks are separate and require the debug browser described in
-[the development guide](docs/development/structure.md).
+Browser checks in tests/*.browser.cjs require an existing Chrome DevTools session on port 9333; check each script's URL settings before running.
 
 ## Run with Docker
 
@@ -63,13 +56,8 @@ docker compose up --build --detach
 
 Open http://127.0.0.1:8080. Stop with `docker compose down` from the same folder.
 The existing Compose project name and image names are preserved.
-See [Docker instructions](docs/development/docker.md).
 
 ## Documentation
 
 - [Application behavior](apps/web/README.md)
-- [Saved routes](docs/features/saved-routes.md)
-- [Weather service](docs/features/weather.md)
-- [Structure and migration notes](docs/development/structure.md)
-- [Course deliverables](docs/README.md)
-- [Team](docs/team.md)
+- [Course deliverables](doc/Readme.md)
