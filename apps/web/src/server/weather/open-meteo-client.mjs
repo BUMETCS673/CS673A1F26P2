@@ -53,7 +53,9 @@ export function createOpenMeteoClient({ config = WEATHER_CONFIG, fetchImpl = glo
   async function fetchBatch(regions) {
     const url = buildForecastUrl(regions, config);
     for (let attempt = 0; attempt <= config.MAX_RETRIES; attempt++) {
-      if (now() < cooldownUntil) await sleep(cooldownUntil - now());
+      if (now() < cooldownUntil) {
+        throw new WeatherUpstreamError("Open-Meteo rate limit cooldown", 429, cooldownUntil - now());
+      }
       try {
         httpRequests++;
         locationsRequested += regions.length;
@@ -61,7 +63,7 @@ export function createOpenMeteoClient({ config = WEATHER_CONFIG, fetchImpl = glo
         if (!response.ok) {
           const delay = response.status === 429 ? retryAfter(response.headers?.get?.("retry-after"), now(), config.MAX_RATE_LIMIT_COOLDOWN_MS) : 0;
           if (response.status === 429) cooldownUntil = Math.max(cooldownUntil, now() + Math.max(delay, config.RATE_LIMIT_COOLDOWN_MS));
-          throw new WeatherUpstreamError(`Open-Meteo HTTP ${response.status}`, response.status, delay);
+          throw new WeatherUpstreamError(`Open-Meteo HTTP ${response.status}`, response.status, response.status === 429 ? cooldownUntil - now() : delay);
         }
         const payload = await response.json();
         const locations = Array.isArray(payload) ? payload : [payload];
@@ -70,7 +72,10 @@ export function createOpenMeteoClient({ config = WEATHER_CONFIG, fetchImpl = glo
         }
         return locations;
       } catch (error) {
-        const transient = !(error instanceof WeatherUpstreamError) || error.status === 429 || error.status >= 500;
+        // A 429 ends this batch immediately. Other batches share the cooldown;
+        // do not leave the service "refreshing" while sleeping for minutes.
+        if (error.status === 429) throw error;
+        const transient = !(error instanceof WeatherUpstreamError) || error.status >= 500;
         if (!transient || attempt === config.MAX_RETRIES) throw error;
         await sleep(Math.min(config.MAX_RETRY_DELAY_MS, config.RETRY_DELAY_MS * 2 ** attempt));
       }

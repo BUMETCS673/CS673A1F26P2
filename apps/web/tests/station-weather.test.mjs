@@ -51,3 +51,20 @@ test('endpoint passes each station and its own time through the existing regiona
   assert.equal((await get(new Request('http://local/api/weather?station=a&time=no'))).status,400);
   assert.equal((await (await get(new Request('http://local/api/weather?station=missing'))).json()).status,'unknown_station');
 });
+
+
+test('suspended journeys explain missing arrival weather without hiding departure weather', () => {
+  const data = snapshot([record('a',5,1), record('b',25,2)]);
+  data.data.alerts.data.push({ attributes: { effect: 'SUSPENSION', informed_entity: [{route:'Red'}] } });
+  const result = journeyWeatherTiming(journey, data, null, false, now);
+  assert.equal(result.departure, now);
+  assert.equal(result.arrival, null);
+  assert.match(result.reason, /Service suspended/);
+});
+
+test('missing destination predictions explain why arrival weather cannot be displayed', () => {
+  const result = journeyWeatherTiming(journey, snapshot([record('a',5,1)]), null, false, now);
+  assert.equal(result.departure, now);
+  assert.equal(result.arrival, null);
+  assert.match(result.reason, /No confirmed arrival time/);
+});

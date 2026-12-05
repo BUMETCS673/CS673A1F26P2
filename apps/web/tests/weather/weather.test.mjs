@@ -198,15 +198,20 @@ test("ETA beyond actual forecast coverage is unavailable even while cache age is
 test("bounded retry, invalid request and shared rate limit cooldown", async () => {
   let calls = 0;
   const delays = [];
-  const client = createOpenMeteoClient({ now: () => base, sleep: async ms => delays.push(ms),
+  let now = base;
+  const client = createOpenMeteoClient({ now: () => now, sleep: async ms => delays.push(ms),
     fetchImpl: async () => {
       calls++;
       if (calls === 1) return { ok: false, status: 429, headers: { get: () => "120" } };
       return { ok: true, json: async () => response() };
     } });
+  await assert.rejects(client.fetchBatch(mapping.regions.slice(0, 1)), error => error.status === 429);
+  await assert.rejects(client.fetchBatch(mapping.regions.slice(1, 2)), error => error.status === 429);
+  assert.equal(calls, 1, "other regions must not call the provider during cooldown");
+  assert.deepEqual(delays, [], "rate limits must not leave the refresh sleeping");
+  now += 120_000;
   await client.fetchBatch(mapping.regions.slice(0, 1));
   assert.equal(calls, 2);
-  assert.ok(delays.some(ms => ms >= 120_000));
   let badCalls = 0;
   const bad = createOpenMeteoClient({ fetchImpl: async () => { badCalls++; return { ok: false, status: 400 }; }, sleep: async () => {} });
   await assert.rejects(bad.fetchBatch(mapping.regions.slice(0, 1)), /HTTP 400/);
@@ -240,4 +245,19 @@ test("UTC timestamps remain unambiguous across New York daylight-saving changes"
   const first = normalizeLocation(response(before), mapping.regions[0], before, config);
   const second = normalizeLocation(response(after), mapping.regions[0], after, config);
   assert.equal(Date.parse(second.current.validAt) - Date.parse(first.current.validAt), 3_600_000);
+});
+
+test("rate-limited refresh completes and exposes failure instead of endless loading", async () => {
+  let calls = 0;
+  const client = createOpenMeteoClient({ now: () => base,
+    fetchImpl: async () => { calls++; return { ok: false, status: 429, headers: { get: () => "120" } }; } });
+  const service = createWeatherService({ client, now: () => base, logger: quiet });
+  await service.refreshWeatherCache();
+  assert.equal(service.getWeatherStatus().refreshing, false);
+  assert.equal(service.getWeatherStatus().failedRegions.length, mapping.regions.length);
+  assert.ok(calls <= config.MAX_CONCURRENT_REQUESTS);
+  const result = service.getForecastForStation("place-davis", new Date(base + 60_000));
+  assert.equal(result.reason, "refresh_failed");
+  assert.equal(result.upstreamStatus, 429);
+  assert.equal(result.forecast, null);
 });
