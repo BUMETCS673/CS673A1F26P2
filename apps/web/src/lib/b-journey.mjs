@@ -47,3 +47,8 @@ export function suspensionAlerts(alerts, journey, now = Date.now()) {
   });
 }
 export const suspensionEnd = (alert, now = Date.now()) => activePeriod(alert, now)?.end ?? null;
+
+export const legSuspensions = (data, leg, now) =>
+  !data || data.alertsError
+    ? []
+    : suspensionAlerts(journeyAlerts(data.alerts ?? { data: [] }, leg), leg, now);

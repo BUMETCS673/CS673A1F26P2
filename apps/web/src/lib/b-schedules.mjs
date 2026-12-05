@@ -70,3 +70,14 @@ export function scheduledFallback(snapshot, journey, liveTrains, now = Date.now(
     data: snapshot.schedules.data.filter(item => !unavailable.has(relation(item, "trip"))),
   }, journey, now);
 }
+
+export function plannedLegs(journey, data, leaveAt) {
+  let start = leaveAt;
+  return journey.legs.map((leg) => {
+    const trains = data?.schedules ? journeyScheduledTrains(data.schedules, leg, start) : [];
+    const plan = { start, trains };
+    const arrival = Date.parse(trains[0]?.destinationArrival);
+    if (Number.isFinite(arrival)) start = arrival;
+    return plan;
+  });
+}
