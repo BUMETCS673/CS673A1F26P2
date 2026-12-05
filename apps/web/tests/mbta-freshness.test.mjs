@@ -19,7 +19,10 @@ const source = await readFile(
 );
 
 const { getPredictions, getAlerts, getSchedules, getVehicles } = await import(
-  `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
+  `data:text/javascript;base64,${Buffer.from(source.replace(
+      '"../lib/config/transit.mjs"',
+      JSON.stringify(new URL("../src/lib/config/transit.mjs", import.meta.url).href),
+    )).toString("base64")}`
 );
 
 test("API wrappers accept every rapid-transit route and still reject unrelated or invalid routes", async (t) => {

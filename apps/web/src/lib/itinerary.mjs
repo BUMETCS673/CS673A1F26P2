@@ -1,3 +1,5 @@
+import { DISPLAY_TIMEZONE, MAX_STOPS, STOP_LETTERS, LIVE_WINDOW_MS, PAST_GRACE_MS } from "./config/planner.mjs";
+
 /*
  * AI-ASSISTED
  * Tool: GitHub Copilot
@@ -9,15 +11,8 @@
 
 // Multi-stop itinerary helpers. Times are "HH:MM" wall-clock values in Boston.
 
-export const MAX_STOPS = 5;
-export const STOP_LETTERS = "ABCDE";
-// Leave times further ahead than this use the timetable instead of live predictions.
-export const LIVE_WINDOW_MS = 30 * 60000;
-// A time this recently passed still means "today" (shown as passed) rather than tomorrow.
-const PAST_GRACE_MS = 30 * 60000;
-
 const bostonParts = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York", hourCycle: "h23",
+  timeZone: DISPLAY_TIMEZONE, hourCycle: "h23",
   year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric",
 });
 
@@ -74,3 +69,5 @@ export function sortStopsByTime(stops, now) {
   const sorted = [...groups.flatMap((group) => group.stops), stops.at(-1)];
   return sorted.every((stop, index) => stop === stops[index]) ? stops : sorted;
 }
+
+export { MAX_STOPS, STOP_LETTERS, LIVE_WINDOW_MS };

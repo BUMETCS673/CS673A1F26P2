@@ -1,4 +1,3 @@
-
 /*
  * AI-ASSISTED
  * Tool: ChatGPT (OpenAI)
@@ -8,6 +7,7 @@
  */
 
 "use client";
+import { UI_TIMING } from "../../lib/config/timing.mjs";
 
 import { useEffect, useState } from "react";
 
@@ -125,7 +125,7 @@ export default function RouteHistory({
           selectedStops
         )
       );
-    }, 500);
+    }, UI_TIMING.historyPoll);
 
     return () => clearTimeout(timer);
   }, [currentKey, valid]);

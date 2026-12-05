@@ -1,3 +1,4 @@
+import { UI_TIMING } from "../../lib/config/timing.mjs";
 import { useEffect, useState } from "react";
 import { findTransitJourney } from "@/lib/transit-network.mjs";
 import { MAX_STOPS, STOP_LETTERS, LIVE_WINDOW_MS, leaveTimes, sortStopsByTime } from "@/lib/itinerary.mjs";
@@ -62,11 +63,11 @@ export default function useJourneyPlanner() {
   const [focusKey, setFocusKey] = useState(null);
   const [reorder, setReorder] = useState(null);
   const [weatherTiming, setWeatherTiming] = useState(null);
-  const now = useNow(15000);
+  const now = useNow(UI_TIMING.plannerTick);
 
   useEffect(() => {
     if (!reorder) return;
-    const timer = setTimeout(() => setReorder(null), 5000);
+    const timer = setTimeout(() => setReorder(null), UI_TIMING.reorderNotice);
     return () => clearTimeout(timer);
   }, [reorder]);
 

@@ -1,3 +1,6 @@
+import { DISPLAY_TIMEZONE } from "../../lib/config/planner.mjs";
+
+import { WEATHER_TIMING } from "../../lib/config/timing.mjs";
 /*
  * AI Tool Assist
  * Tool: Codex and ChatGPT
@@ -15,28 +18,38 @@
 /** Operational configuration. Durations are milliseconds unless named otherwise. */
 export const WEATHER_CONFIG = Object.freeze({
   API_BASE_URL: "https://api.open-meteo.com/v1/forecast",
-  REFRESH_INTERVAL_MS: 10 * 60_000,
+  REFRESH_INTERVAL_MS: WEATHER_TIMING.refresh,
   FORECAST_HORIZON_MINUTES: 120,
   FORECAST_STEP_MINUTES: 15,
   COVERAGE_BUFFER_MINUTES: 10,
   REQUEST_DURATION_BUFFER_MINUTES: 1,
-  DISPLAY_TIMEZONE: "America/New_York",
+  DISPLAY_TIMEZONE,
   TEMPERATURE_UNIT: "celsius",
   PRECIPITATION_UNIT: "mm",
   CELL_SELECTION: "land",
-  REQUEST_TIMEOUT_MS: 10_000,
+  REQUEST_TIMEOUT_MS: WEATHER_TIMING.requestTimeout,
   MAX_RETRIES: 1,
-  RETRY_DELAY_MS: 500,
-  MAX_RETRY_DELAY_MS: 60_000,
-  RATE_LIMIT_COOLDOWN_MS: 60_000,
-  MAX_RATE_LIMIT_COOLDOWN_MS: 5 * 60_000,
-  MAX_CACHE_AGE_MS: 30 * 60_000,
+  RETRY_DELAY_MS: WEATHER_TIMING.retryDelay,
+  MAX_RETRY_DELAY_MS: WEATHER_TIMING.retryMaxDelay,
+  RATE_LIMIT_COOLDOWN_MS: WEATHER_TIMING.rateLimitCooldown,
+  MAX_RATE_LIMIT_COOLDOWN_MS: WEATHER_TIMING.rateLimitMaxCooldown,
+  MAX_CACHE_AGE_MS: WEATHER_TIMING.maxCacheAge,
   MAX_BATCH_SIZE: 10,
   MAX_CONCURRENT_REQUESTS: 2,
   CURRENT_VARIABLES: ["temperature_2m", "weather_code"],
   MINUTELY_VARIABLES: ["temperature_2m", "apparent_temperature", "precipitation", "weather_code"],
   HOURLY_VARIABLES: ["precipitation_probability"],
   REGION_MAPPING_URL: new URL("./data/regions.json", import.meta.url),
+});
+
+const CONFIG_LIMITS = Object.freeze({
+  retries: 3,
+  retryDelayMs: 5 * 60_000,
+  rateLimitCooldownMs: 15 * 60_000,
+  batchSize: 100,
+  concurrency: 10,
+  forecastMinutes: 24 * 60,
+  forecastStepMinutes: 15,
 });
 
 export function validateConfig(config) {
@@ -47,16 +60,16 @@ export function validateConfig(config) {
     "RETRY_DELAY_MS", "MAX_RETRY_DELAY_MS", "RATE_LIMIT_COOLDOWN_MS", "MAX_RATE_LIMIT_COOLDOWN_MS"]) {
     if (!Number.isSafeInteger(config[key]) || config[key] < 0) throw new Error(`Invalid weather config: ${key}`);
   }
-  if (config.MAX_RETRIES > 3 || config.MAX_RETRY_DELAY_MS > 300_000 ||
+  if (config.MAX_RETRIES > CONFIG_LIMITS.retries || config.MAX_RETRY_DELAY_MS > CONFIG_LIMITS.retryDelayMs ||
       config.RATE_LIMIT_COOLDOWN_MS > config.MAX_RATE_LIMIT_COOLDOWN_MS ||
-      config.MAX_RATE_LIMIT_COOLDOWN_MS > 900_000 ||
-      config.MAX_BATCH_SIZE > 100 || config.MAX_CONCURRENT_REQUESTS > 10 ||
-      config.FORECAST_HORIZON_MINUTES > 1440 || config.FORECAST_STEP_MINUTES !== 15 ||
+      config.MAX_RATE_LIMIT_COOLDOWN_MS > CONFIG_LIMITS.rateLimitCooldownMs ||
+      config.MAX_BATCH_SIZE > CONFIG_LIMITS.batchSize || config.MAX_CONCURRENT_REQUESTS > CONFIG_LIMITS.concurrency ||
+      config.FORECAST_HORIZON_MINUTES > CONFIG_LIMITS.forecastMinutes || config.FORECAST_STEP_MINUTES !== CONFIG_LIMITS.forecastStepMinutes ||
       config.MAX_CACHE_AGE_MS < config.REFRESH_INTERVAL_MS) throw new Error("Weather config outside supported bounds");
   if (!["celsius", "fahrenheit"].includes(config.TEMPERATURE_UNIT) ||
       !["mm", "inch"].includes(config.PRECIPITATION_UNIT) ||
       !["land", "sea", "nearest"].includes(config.CELL_SELECTION)) throw new Error("Invalid weather units or cell selection");
-  if (config.DISPLAY_TIMEZONE !== "America/New_York") throw new Error("Unsupported display timezone");
+  if (config.DISPLAY_TIMEZONE !== DISPLAY_TIMEZONE) throw new Error("Unsupported display timezone");
   const endpoint = new URL(config.API_BASE_URL);
   if (endpoint.protocol !== "https:") throw new Error("Weather endpoint must use HTTPS");
   for (const key of ["CURRENT_VARIABLES", "MINUTELY_VARIABLES", "HOURLY_VARIABLES"]) {

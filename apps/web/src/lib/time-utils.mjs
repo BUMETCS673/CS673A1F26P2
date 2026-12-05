@@ -1,6 +1,7 @@
+import { DISPLAY_TIMEZONE } from "./config/planner.mjs";
 export const clockTime = (time) =>
   new Date(time).toLocaleTimeString("en-US", {
-    timeZone: "America/New_York",
+    timeZone: DISPLAY_TIMEZONE,
     hour: "numeric",
     minute: "2-digit",
   });
@@ -10,7 +11,7 @@ export const minutesUntil = (time, now) =>
 
 export const clockDateTime = (time) =>
   new Date(time).toLocaleString("en-US", {
-    timeZone: "America/New_York",
+    timeZone: DISPLAY_TIMEZONE,
     month: "short",
     day: "numeric",
     hour: "numeric",

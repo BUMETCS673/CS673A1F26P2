@@ -1,3 +1,4 @@
+import { TRANSIT_TIMING } from "./config/timing.mjs";
 // AI-ASSISTED: Codex — derive weather times only from usable journey data.
 import { journeyTrains } from './b-trains.mjs';
 import { journeyScheduledTrains, scheduledFallback } from './b-schedules.mjs';
@@ -9,9 +10,9 @@ export function journeyWeatherTiming(journey, snapshot, leaveAt, planned, now) {
   const data = snapshot?.data;
   if (!data || snapshot.error) return result;
   if (journey.walks?.length) return { ...result, reason: 'Arrival time unavailable for walking transfers' };
-  if (data.alertsError || !Number.isFinite(data.alertsCheckedAt) || now - data.alertsCheckedAt > 90000) return result;
-  if (planned && (data.schedulesError || !Number.isFinite(data.schedulesCheckedAt) || now - data.schedulesCheckedAt > 300000)) return result;
-  if (!planned && (data.predictionsError || !Number.isFinite(data.predictionsCheckedAt) || now - data.predictionsCheckedAt > 90000)) return result;
+  if (data.alertsError || !Number.isFinite(data.alertsCheckedAt) || now - data.alertsCheckedAt > TRANSIT_TIMING.liveStale) return result;
+  if (planned && (data.schedulesError || !Number.isFinite(data.schedulesCheckedAt) || now - data.schedulesCheckedAt > TRANSIT_TIMING.schedulesRefresh)) return result;
+  if (!planned && (data.predictionsError || !Number.isFinite(data.predictionsCheckedAt) || now - data.predictionsCheckedAt > TRANSIT_TIMING.liveStale)) return result;
   let start = departure;
   for (const leg of journey.legs) {
     if (suspensionAlerts(journeyAlerts(data.alerts ?? { data: [] }, leg), leg, start).length) return result;

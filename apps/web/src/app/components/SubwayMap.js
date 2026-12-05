@@ -8,6 +8,7 @@
  */
 
 "use client";
+import { DEFAULT_ROUTE_ID } from "../../lib/config/transit.mjs";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import network from "../data/subway-network.json";
@@ -67,7 +68,7 @@ export default function SubwayMap({
     for (const leg of journeyLegs) {
       const last = leg.stops.length - 1;
       leg.stops.forEach((stop, index) => {
-        if ((index === last) === arriving) stopColors[stop.id] ??= routeById[leg.route ?? "Green-B"].color;
+        if ((index === last) === arriving) stopColors[stop.id] ??= routeById[leg.route ?? DEFAULT_ROUTE_ID].color;
       });
     }
   }
@@ -392,7 +393,7 @@ export default function SubwayMap({
                 leg.stops.map((stop) => points[stop.id]).filter(Boolean),
               )}
               fill="none"
-              stroke={routeById[leg.route ?? "Green-B"].color}
+              stroke={routeById[leg.route ?? DEFAULT_ROUTE_ID].color}
               strokeWidth={6}
               vectorEffect="non-scaling-stroke"
               strokeLinecap="round"

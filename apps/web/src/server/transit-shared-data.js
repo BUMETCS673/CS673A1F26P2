@@ -1,3 +1,5 @@
+import { MAX_PLAN_AHEAD_MS, REQUEST_PAST_GRACE_MS } from "../lib/config/planner.mjs";
+import { MAX_TRANSIT_CACHE_ENTRIES } from "../lib/config/transit.mjs";
 /*
  * AI-ASSISTED
  * Tool: GitHub Copilot
@@ -17,11 +19,10 @@ const network = plannerNetwork(source);
 const key = Symbol.for("mbta.transit-shared-data.v2");
 const shared = (globalThis[key] ??= { live: new Map(), schedules: new Map(), rateLimit: { until: 0 } });
 shared.planned ??= new Map();
-const MAX_PLAN_AHEAD_MS = 8 * 86400000;
 
 function sharedCache(entries, key, loaders) {
   if (!entries.has(key)) {
-    if (entries.size >= 64) entries.delete(entries.keys().next().value);
+    if (entries.size >= MAX_TRANSIT_CACHE_ENTRIES) entries.delete(entries.keys().next().value);
     entries.set(key, createSharedMbtaCache(loaders, Date.now, shared.rateLimit));
   }
   return entries.get(key);
@@ -32,7 +33,7 @@ export async function transitSnapshot(origin, destination, time = null) {
   const journey = findTransitJourney(network, origin, destination);
   if (!journey) throw new MbtaApiError("Choose two connected, different stations.", 400);
   const leaveAt = time == null || time === "" ? null : Number(time);
-  if (leaveAt !== null && (!Number.isInteger(leaveAt) || leaveAt < Date.now() - 300000 || leaveAt > Date.now() + MAX_PLAN_AHEAD_MS))
+  if (leaveAt !== null && (!Number.isInteger(leaveAt) || leaveAt < Date.now() - REQUEST_PAST_GRACE_MS || leaveAt > Date.now() + MAX_PLAN_AHEAD_MS))
     throw new MbtaApiError("Choose a leave time within the next week.", 400);
   const { route: routes, stop: stops } = journeyFilters(journey);
   const cacheKey = `${routes}:${stops}`;

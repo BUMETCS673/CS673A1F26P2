@@ -1,3 +1,5 @@
+import { LIVE_WINDOW_MS } from "../../lib/config/planner.mjs";
+import { UI_TIMING } from "../../lib/config/timing.mjs";
 import { legSuspensions, suspensionEnd } from "@/lib/b-journey.mjs";
 import { clockTime, clockDateTime } from "@/lib/time-utils.mjs";
 import { routeById, lineTextColor } from "../data/planner-network";
@@ -7,7 +9,7 @@ import AlertsSection from "./AlertsSection";
 import styles from "../page.module.css";
 
 export default function PlannedResults({ journey, snapshot, index, start, trains, chained }) {
-  const now = useNow(15000);
+  const now = useNow(UI_TIMING.plannerTick);
   const data = snapshot.data;
   const vehicleType = /^\d/.test(journey.route) ? "bus" : "train";
   const retryAt = Math.max(snapshot.retryAt ?? 0, data?.retryAt ?? 0);
@@ -90,7 +92,7 @@ export default function PlannedResults({ journey, snapshot, index, start, trains
           )}
         </div>
         <p className={styles.small}>
-          Timetable times, not live predictions. Live countdowns replace them within 30 minutes of your leave time.
+          Timetable times, not live predictions. Live countdowns replace them within {LIVE_WINDOW_MS / 60000} minutes of your leave time.
         </p>
       </section>
       <AlertsSection snapshot={snapshot} journey={journey} now={now} index={index} heading="Alerts at your time" leaveAt={start} />

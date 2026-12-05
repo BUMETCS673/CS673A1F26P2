@@ -1,3 +1,4 @@
+import { UI_TIMING } from "../../lib/config/timing.mjs";
 import { useEffect } from "react";
 import { plannedLegs } from "@/lib/b-schedules.mjs";
 import { legSuspensions } from "@/lib/b-journey.mjs";
@@ -13,7 +14,7 @@ import styles from "../page.module.css";
 
 export default function ItineraryResults({ journey, leave, planned, timingKey, onWeatherTiming }) {
   const snapshot = useSnapshot(journey, planned ? leave.at : null);
-  const weatherNow = useNow(15000);
+  const weatherNow = useNow(UI_TIMING.plannerTick);
   const weatherTiming = journeyWeatherTiming(journey, snapshot, leave.at, planned, weatherNow);
   const { departure, arrival, scheduled, reason } = weatherTiming;
   useEffect(() => {

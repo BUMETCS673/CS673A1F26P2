@@ -147,7 +147,10 @@ test("server wrapper preserves Retry-After on 429 without changing other callers
     "utf8",
   );
   const { getPredictions } = await import(
-    `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
+    `data:text/javascript;base64,${Buffer.from(source.replace(
+      '"../lib/config/transit.mjs"',
+      JSON.stringify(new URL("../src/lib/config/transit.mjs", import.meta.url).href),
+    )).toString("base64")}`
   );
   t.mock.method(
     globalThis,

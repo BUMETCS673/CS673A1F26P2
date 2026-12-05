@@ -1,3 +1,4 @@
+import { TRANSIT_TIMING, UI_TIMING } from "../../lib/config/timing.mjs";
 import { journeyTrains, journeyVehicles, offlineJourneyTrains, estimateMinutes } from "@/lib/b-trains.mjs";
 import { scheduledFallback } from "@/lib/b-schedules.mjs";
 import { legSuspensions, suspensionEnd } from "@/lib/b-journey.mjs";
@@ -11,7 +12,7 @@ import styles from "../page.module.css";
 export default function JourneyResults({ journey, snapshot, index, leaveAt = null }) {
   const vehicleType = /^\d/.test(journey.route) ? "bus" : "train";
   const result = snapshot;
-  const now = useNow(1000);
+  const now = useNow(UI_TIMING.countdownTick);
   // Departures are listed from the stop's leave time once it is in the future.
   const from = Math.max(now, leaveAt ?? now);
   const waiting = from > now;
@@ -20,8 +21,8 @@ export default function JourneyResults({ journey, snapshot, index, leaveAt = nul
     result.data?.predictionsCheckedAt ?? result.data?.checkedAt ?? result.checked;
   const alertsChecked =
     result.data?.alertsCheckedAt ?? result.data?.checkedAt ?? result.checked;
-  const stale = predictionsChecked && now - predictionsChecked > 90000;
-  const alertsStale = alertsChecked && now - alertsChecked > 90000;
+  const stale = predictionsChecked && now - predictionsChecked > TRANSIT_TIMING.liveStale;
+  const alertsStale = alertsChecked && now - alertsChecked > TRANSIT_TIMING.liveStale;
   const retryAt = Math.max(result.retryAt ?? 0, result.data?.retryAt ?? 0);
   const retrying = retryAt > now;
   const predictionsOld = Boolean(stale || result.error || result.data?.predictionsError);
@@ -37,12 +38,12 @@ export default function JourneyResults({ journey, snapshot, index, leaveAt = nul
   const scheduled = scheduledFallback(snapshot.data, journey, trains, from, true);
   const departures = trains.length ? trains : scheduled;
   const isScheduled = trains.length === 0 && scheduled.length > 0;
-  const schedulesStale = now - (result.data?.schedulesCheckedAt ?? 0) > 300000;
+  const schedulesStale = now - (result.data?.schedulesCheckedAt ?? 0) > TRANSIT_TIMING.schedulesRefresh;
   const cardsOld = isScheduled
     ? Boolean(schedulesStale || result.error || result.data?.schedulesError)
     : predictionsOld;
   const vehicles = journeyVehicles(snapshot.data?.vehicles ?? { data: [] }, journey, now, true);
-  const vehicleDataOld = result.error || result.data?.vehiclesError || now - (result.data?.vehiclesCheckedAt ?? 0) > 90000;
+  const vehicleDataOld = result.error || result.data?.vehiclesError || now - (result.data?.vehiclesCheckedAt ?? 0) > TRANSIT_TIMING.liveStale;
 
   return (
     <>
@@ -63,7 +64,7 @@ export default function JourneyResults({ journey, snapshot, index, leaveAt = nul
         )}
         <p className={styles.small}>{result.busy ? "Updating MBTA data…" : retrying
           ? `Updates paused until ${clockTime(retryAt)} ET; retrying automatically while this tab is visible.`
-          : "Updates automatically every 30 seconds while this tab is visible."}</p>
+          : `Updates automatically every ${TRANSIT_TIMING.pollInterval / 1000} seconds while this tab is visible.`}</p>
         {result.notice && (
           <p role="status" className={styles.small}>
             {result.notice}
@@ -185,12 +186,12 @@ export default function JourneyResults({ journey, snapshot, index, leaveAt = nul
               className={styles.notice}
               data-testid="observed-vehicle"
             >
-              <strong>{vehicleDataOld || now - Date.parse(vehicle.updatedAt) > 90000 ? "Last known vehicle observation at" : "Vehicle reported at"} {journey.stops[0].name}</strong>
+              <strong>{vehicleDataOld || now - Date.parse(vehicle.updatedAt) > TRANSIT_TIMING.liveStale ? "Last known vehicle observation at" : "Vehicle reported at"} {journey.stops[0].name}</strong>
               <p>
                 Headsign: {vehicle.headsign}. Last reported{" "}
                 {clockTime(vehicle.updatedAt)} ET.
               </p>
-              <p>{vehicleDataOld || now - Date.parse(vehicle.updatedAt) > 90000 ? "Historical observation; current position is unknown. " : ""}No departure time supplied. Boarding is not confirmed.</p>
+              <p>{vehicleDataOld || now - Date.parse(vehicle.updatedAt) > TRANSIT_TIMING.liveStale ? "Historical observation; current position is unknown. " : ""}No departure time supplied. Boarding is not confirmed.</p>
             </div>
           ))}
         {trains.length === 0 && result.data?.vehiclesError && (

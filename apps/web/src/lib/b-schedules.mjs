@@ -1,3 +1,8 @@
+import { MAX_TRAIN_RESULTS } from "./config/planner.mjs";
+
+import { DEFAULT_ROUTE_ID } from "./config/transit.mjs";
+
+import { TRANSIT_TIMING } from "./config/timing.mjs";
 /*
  * AI-ASSISTED
  * Tool: OpenAI Codex
@@ -18,7 +23,7 @@ export function journeyScheduledTrains(document, journey, now = Date.now()) {
     .filter((item) => item.type === "trip").map((item) => [item.id, item.attributes]));
   const seen = new Set();
   return records.filter((item) =>
-    (journey.routes ?? [journey.route ?? "Green-B"]).includes(relation(item, "route")) &&
+    (journey.routes ?? [journey.route ?? DEFAULT_ROUTE_ID]).includes(relation(item, "route")) &&
     item.attributes.direction_id === journey.direction && atStop(item, origin) &&
     item.attributes.pickup_type !== 1 &&
     timestamp(item.attributes.departure_time) >= now &&
@@ -47,7 +52,7 @@ export function journeyScheduledTrains(document, journey, now = Date.now()) {
         destinationStatus: "scheduled",
         rideMinutes: Math.round((timestamp(target.attributes.arrival_time) - timestamp(item.attributes.departure_time)) / 60000),
       }];
-    }).slice(0, 3);
+    }).slice(0, MAX_TRAIN_RESULTS);
 }
 
 export function scheduledFallback(snapshot, journey, liveTrains, now = Date.now(), allowLastKnown = false) {
@@ -56,11 +61,11 @@ export function scheduledFallback(snapshot, journey, liveTrains, now = Date.now(
       !snapshot.schedules ||
       !Number.isFinite(snapshot.schedulesCheckedAt) ||
       (!allowLastKnown && (snapshot.predictionsError || snapshot.schedulesError ||
-        now - snapshot.predictionsCheckedAt > 90000 ||
-        now - snapshot.schedulesCheckedAt > 300000))) return [];
+        now - snapshot.predictionsCheckedAt > TRANSIT_TIMING.liveStale ||
+        now - snapshot.schedulesCheckedAt > TRANSIT_TIMING.schedulesRefresh))) return [];
   const stops = new Set([journey.stops[0], journey.stops.at(-1)].flatMap(stop => [stop.id, ...stop.platforms]));
   const unavailable = new Set(snapshot.predictions.data.filter(item =>
-    (journey.routes ?? [journey.route ?? "Green-B"]).includes(relation(item, "route")) && item.attributes.direction_id === journey.direction &&
+    (journey.routes ?? [journey.route ?? DEFAULT_ROUTE_ID]).includes(relation(item, "route")) && item.attributes.direction_id === journey.direction &&
     stops.has(relation(item, "stop")) &&
     (["CANCELED", "CANCELLED", "SKIPPED"].includes(item.attributes.schedule_relationship) ||
       item.attributes.revenue === "NON_REVENUE" || item.attributes.revenue_status === "NON_REVENUE"),

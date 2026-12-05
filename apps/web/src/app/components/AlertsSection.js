@@ -1,3 +1,4 @@
+import { TRANSIT_TIMING } from "../../lib/config/timing.mjs";
 import { journeyAlerts } from "@/lib/b-journey.mjs";
 import { clockTime } from "@/lib/time-utils.mjs";
 import styles from "../page.module.css";
@@ -6,7 +7,7 @@ export default function AlertsSection({ snapshot, journey, now, index, heading =
   const data = snapshot.data;
   const alerts = data?.alerts ? journeyAlerts(data.alerts, journey) : [];
   const alertsChecked = data?.alertsCheckedAt ?? data?.checkedAt ?? snapshot.checked;
-  const alertsStale = alertsChecked && now - alertsChecked > 90000;
+  const alertsStale = alertsChecked && now - alertsChecked > TRANSIT_TIMING.liveStale;
   const retryAt = Math.max(snapshot.retryAt ?? 0, data?.retryAt ?? 0);
   return (
     <section className={styles.alerts} aria-labelledby={`alerts-heading-${index}`}>

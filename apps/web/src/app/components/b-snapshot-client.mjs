@@ -1,3 +1,4 @@
+import { TRANSIT_TIMING } from "../../lib/config/timing.mjs";
 /*
  * AI-ASSISTED
  * Tool: OpenAI Codex
@@ -30,11 +31,11 @@ export function createSnapshotClient(fetchSnapshot, now = Date.now) {
       !data.alertsError &&
       !data.vehiclesError &&
       !data.schedulesError &&
-      (!data.schedules || now() - data.schedulesCheckedAt < 300000) &&
-      (!data.vehicles || now() - data.vehiclesCheckedAt < 30000) &&
+      (!data.schedules || now() - data.schedulesCheckedAt < TRANSIT_TIMING.schedulesRefresh) &&
+      (!data.vehicles || now() - data.vehiclesCheckedAt < TRANSIT_TIMING.vehiclesRefresh) &&
       // Planned (timetable) snapshots carry no live predictions.
-      (data.planned || now() - data.predictionsCheckedAt < 30000) &&
-      now() - data.alertsCheckedAt < 60000
+      (data.planned || now() - data.predictionsCheckedAt < TRANSIT_TIMING.predictionsRefresh) &&
+      now() - data.alertsCheckedAt < TRANSIT_TIMING.alertsRefresh
     ) {
       if (manual) publish({ notice: "Already up to date." });
       return state;
@@ -67,7 +68,7 @@ export function createSnapshotClient(fetchSnapshot, now = Date.now) {
       .catch((error) => {
         publish({
           error: error.message,
-          retryAt: error.retryAt || now() + 30000,
+          retryAt: error.retryAt || now() + TRANSIT_TIMING.retryInitial,
           notice: "Refresh failed. Previous data has not been renewed.",
         });
       })
@@ -90,7 +91,7 @@ export function createSnapshotClient(fetchSnapshot, now = Date.now) {
         await load();
         ticking = false;
         if (!stopped && isVisible()) {
-          timer = setTimer(tick, Math.max(30000, state.retryAt - now()));
+          timer = setTimer(tick, Math.max(TRANSIT_TIMING.pollInterval, state.retryAt - now()));
         }
       };
       const onVisibility = () => {

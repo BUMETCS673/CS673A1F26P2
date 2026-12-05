@@ -1,3 +1,4 @@
+import { MAX_STOPS } from "./config/planner.mjs";
 
 /*
  * AI-ASSISTED
@@ -17,7 +18,6 @@ const DEFAULT_ROUTE_COOKIE = "mbta_default_route";
 
 const MAX_FAVORITES = 10;
 const MAX_RECENTS = 10;
-const MAX_STOPS = 5;
 
 const FAVORITES_DAYS = 90;
 const RECENTS_DAYS = 30;

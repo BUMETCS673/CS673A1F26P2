@@ -1,3 +1,4 @@
+import { MBTA_API_BASE_URL, MBTA_REQUEST_TIMEOUT_MS, MBTA_HTTP_CACHE_SECONDS } from "../lib/config/transit.mjs";
 /*
  * AI Tool Assist
  * Tool: Codex and ChatGPT
@@ -29,18 +30,10 @@
  * getBNetwork():
  * Builds ordered Green Line B stop patterns from canonical MBTA route data.
  */
-const MBTA_API_BASE_URL = "https://api-v3.mbta.com";
+
 const GREEN_LINE_ROUTE_IDS = ["Green-B", "Green-C", "Green-D", "Green-E"];
 const TRANSIT_ROUTE_IDS = [...GREEN_LINE_ROUTE_IDS, "Red", "Orange", "Blue", "Mattapan", "741", "742", "743", "751", "749", "746"];
 const DEFAULT_GREEN_LINE_ROUTES = GREEN_LINE_ROUTE_IDS.join(",");
-const REQUEST_TIMEOUT_MS = 10000;
-
-const CACHE_SECONDS = {
-  vehicles: 10,
-  predictions: 15,
-  alerts: 60,
-  schedules: 300,
-};
 
 class MbtaApiError extends Error {
   constructor(message, status = 500) {
@@ -63,7 +56,7 @@ async function getVehicles(params = {}) {
     defaultRoute: DEFAULT_GREEN_LINE_ROUTES,
   });
 
-  return fetchMbtaJson("/vehicles", query, CACHE_SECONDS.vehicles);
+  return fetchMbtaJson("/vehicles", query, MBTA_HTTP_CACHE_SECONDS.vehicles);
 }
 
 /**
@@ -81,7 +74,7 @@ async function getPredictions(params = {}, { fresh = false } = {}) {
     passthrough: ["include"],
   });
 
-  return fetchMbtaJson("/predictions", query, CACHE_SECONDS.predictions, fresh);
+  return fetchMbtaJson("/predictions", query, MBTA_HTTP_CACHE_SECONDS.predictions, fresh);
 }
 
 /**
@@ -103,7 +96,7 @@ async function getAlerts(params = {}, { fresh = false } = {}) {
     },
   );
 
-  return fetchMbtaJson("/alerts", query, CACHE_SECONDS.alerts, fresh);
+  return fetchMbtaJson("/alerts", query, MBTA_HTTP_CACHE_SECONDS.alerts, fresh);
 }
 
 /**
@@ -121,7 +114,7 @@ async function getSchedules(params = {}) {
     pagination: true,
   });
 
-  return fetchMbtaJson("/schedules", query, CACHE_SECONDS.schedules);
+  return fetchMbtaJson("/schedules", query, MBTA_HTTP_CACHE_SECONDS.schedules);
 }
 
 function buildMbtaQuery(params, options) {
@@ -196,7 +189,7 @@ function requireAtLeastOneFilter(params, filters) {
 async function fetchMbtaJson(path, query, revalidate, fresh = false) {
   const url = buildMbtaUrl(path, query);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), MBTA_REQUEST_TIMEOUT_MS);
 
   try {
     const response = await fetch(url, {
@@ -285,7 +278,7 @@ function mapMbtaStatus(status) {
 }
 
 export {
-  CACHE_SECONDS,
+  MBTA_HTTP_CACHE_SECONDS as CACHE_SECONDS,
   GREEN_LINE_ROUTE_IDS,
   MbtaApiError,
   getAlerts,

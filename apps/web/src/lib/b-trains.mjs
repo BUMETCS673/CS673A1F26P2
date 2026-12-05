@@ -1,3 +1,7 @@
+import { DEFAULT_ROUTE_ID } from "./config/transit.mjs";
+
+import { TRANSIT_TIMING } from "./config/timing.mjs";
+import { MAX_TRAIN_RESULTS } from "./config/planner.mjs";
 /*
  * AI-ASSISTED
  * Tool: OpenAI Codex
@@ -16,7 +20,7 @@ function atStop(item, stop) {
   return [stop.id, ...stop.platforms].includes(relation(item, "stop"));
 }
 
-function usable(item, direction, route = "Green-B") {
+function usable(item, direction, route = DEFAULT_ROUTE_ID) {
   return (
     (Array.isArray(route) ? route : [route]).includes(relation(item, "route")) &&
     item.attributes.direction_id === direction &&
@@ -114,7 +118,7 @@ export function journeyTrains(document, journey, now = Date.now()) {
           arrivalUncertainty: target?.attributes.arrival_uncertainty ?? null,
         };
       })
-      .slice(0, 3)
+      .slice(0, MAX_TRAIN_RESULTS)
   );
 }
 
@@ -130,7 +134,7 @@ export function journeyVehicles(document, journey, now = Date.now(), includeLast
       const updated = timestamp(item.attributes.updated_at);
       const trip = trips.get(relation(item, "trip"));
       return (
-        (journey.routes ?? [journey.route ?? "Green-B"]).includes(relation(item, "route")) &&
+        (journey.routes ?? [journey.route ?? DEFAULT_ROUTE_ID]).includes(relation(item, "route")) &&
         item.attributes.direction_id === journey.direction &&
         item.attributes.current_status === "STOPPED_AT" &&
         item.attributes.revenue_status !== "NON_REVENUE" &&
@@ -138,8 +142,8 @@ export function journeyVehicles(document, journey, now = Date.now(), includeLast
         (trip?.direction_id == null || trip.direction_id === journey.direction) &&
         atStop(item, journey.stops[0]) &&
         Number.isFinite(updated) &&
-        (includeLastKnown || now - updated <= 90000) &&
-        updated <= now + 30000
+        (includeLastKnown || now - updated <= TRANSIT_TIMING.liveStale) &&
+        updated <= now + TRANSIT_TIMING.vehicleClockSkew
       );
     })
     .map((item) => ({
@@ -147,7 +151,7 @@ export function journeyVehicles(document, journey, now = Date.now(), includeLast
       updatedAt: item.attributes.updated_at,
       headsign: trips.get(relation(item, "trip"))?.headsign || "Headsign unavailable",
     }))
-    .slice(0, 3);
+    .slice(0, MAX_TRAIN_RESULTS);
 }
 
 // Offline countdowns derive from absolute saved timestamps, never accumulated ticks.
@@ -157,7 +161,7 @@ export function estimateMinutes(time, now = Date.now()) {
 }
 
 export function offlineJourneyTrains(document, journey, checkedAt, now = Date.now()) {
-  if (!Number.isFinite(checkedAt) || now < checkedAt || now - checkedAt > 15 * 60000) return [];
+  if (!Number.isFinite(checkedAt) || now < checkedAt || now - checkedAt > TRANSIT_TIMING.offlineMaxAge) return [];
   // Keep a passed estimate briefly for context, without asserting train movement.
-  return journeyTrains(document, journey, Math.max(checkedAt, now - 2 * 60000));
+  return journeyTrains(document, journey, Math.max(checkedAt, now - TRANSIT_TIMING.passedEstimateGrace));
 }

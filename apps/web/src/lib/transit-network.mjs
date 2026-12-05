@@ -1,3 +1,4 @@
+import { TRANSFER_COST, WALK_TRANSFER_COST } from "./config/planner.mjs";
 /*
  * AI-ASSISTED
  * Tool: GitHub Copilot
@@ -88,9 +89,9 @@ export function findTransitJourney(network, origin, destination) {
     const neighbors = [
       ...(next ? [{ state: next, cost: 1 }] : []),
       ...atStation.get(state.stop.id).filter((other) => other.pattern.id !== state.pattern.id)
-        .map((other) => ({ state: other, cost: 10000 })),
+        .map((other) => ({ state: other, cost: TRANSFER_COST })),
       ...(walking.get(state.stop.id) ?? []).flatMap((id) => atStation.get(id))
-        .map((other) => ({ state: other, cost: 10001 })),
+        .map((other) => ({ state: other, cost: WALK_TRANSFER_COST })),
     ];
     for (const neighbor of neighbors) {
       const cost = costs.get(key) + neighbor.cost;

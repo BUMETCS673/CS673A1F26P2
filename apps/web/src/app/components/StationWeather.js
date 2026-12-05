@@ -1,10 +1,14 @@
 // AI-ASSISTED: Codex — independent departure and arrival weather cards on the map.
 'use client';
+import { DISPLAY_TIMEZONE } from "../../lib/config/planner.mjs";
+
+import { WEATHER_TIMING } from "../../lib/config/timing.mjs";
+
 import { useEffect, useState } from 'react';
 import styles from './StationWeather.module.css';
 
-const time = value => new Date(value).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
-const dateTime = value => new Date(value).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const time = value => new Date(value).toLocaleTimeString('en-US', { timeZone: DISPLAY_TIMEZONE, hour: 'numeric', minute: '2-digit' });
+const dateTime = value => new Date(value).toLocaleString('en-US', { timeZone: DISPLAY_TIMEZONE, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 function WeatherIcon({ code }) {
   const rain = code >= 51 && code <= 67 || code >= 80 && code <= 82 || code >= 95;
   const snow = code >= 71 && code <= 77 || code === 85 || code === 86;
@@ -23,16 +27,16 @@ function Card({ station, kind, at, unavailable, scheduled }) {
     let active = true, timer, controller;
     async function load() {
       controller = new AbortController();
-      let delay = 600000;
+      let delay = WEATHER_TIMING.refresh;
       try {
         const response = await fetch(`/api/weather?${new URLSearchParams({ station: station.id, time: String(at) })}`, { cache: 'no-store', signal: controller.signal });
         if (!response.ok) throw new Error('Weather unavailable');
         const data = await response.json();
-        if (data.refreshing) delay = 10000;
+        if (data.refreshing) delay = WEATHER_TIMING.loadingPoll;
         if (active) setState({ data });
       } catch (error) {
         if (active && error.name !== 'AbortError') setState({ error: true });
-        delay = 30000;
+        delay = WEATHER_TIMING.errorPoll;
       }
       if (active) timer = setTimeout(load, delay);
     }

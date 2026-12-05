@@ -1,3 +1,5 @@
+import { TRANSIT_TIMING } from "../lib/config/timing.mjs";
+import { RETRY_BACKOFF_FACTOR, MAX_RETRY_EXPONENT } from "../lib/config/transit.mjs";
 /*
  * AI-ASSISTED
  * Tool: OpenAI Codex
@@ -10,7 +12,7 @@
 // Five process-local entries: topology, predictions, alerts, vehicles, schedules.
 // Expired data is never silently returned after an upstream failure.
 export function createSharedMbtaCache(loaders, now = Date.now, rateLimit = { until: 0 }) {
-  const ttl = { network: 3600000, predictions: 30000, alerts: 60000, vehicles: 30000, schedules: 300000 };
+  const ttl = { network: TRANSIT_TIMING.networkCache, predictions: TRANSIT_TIMING.predictionsRefresh, alerts: TRANSIT_TIMING.alertsRefresh, vehicles: TRANSIT_TIMING.vehiclesRefresh, schedules: TRANSIT_TIMING.schedulesRefresh };
   const entries = new Map(Object.keys(ttl).map((key) => [key, { failures: 0 }]));
 
   function failure(message, status, retryAt) {
@@ -44,7 +46,7 @@ export function createSharedMbtaCache(loaders, now = Date.now, rateLimit = { unt
       .catch((error) => {
         entry.failures += 1;
         const time = now();
-        const backoff = Math.min(300000, 30000 * 2 ** Math.min(entry.failures - 1, 4));
+        const backoff = Math.min(TRANSIT_TIMING.retryMax, TRANSIT_TIMING.retryInitial * RETRY_BACKOFF_FACTOR ** Math.min(entry.failures - 1, MAX_RETRY_EXPONENT));
         let delay = backoff;
         if (error.status === 429) {
           const header = error.retryAfter;
@@ -54,7 +56,7 @@ export function createSharedMbtaCache(loaders, now = Date.now, rateLimit = { unt
               : NaN;
           const date = typeof header === "string" ? Date.parse(header) : NaN;
           delay = Math.max(
-            60000,
+            TRANSIT_TIMING.rateLimitMinimum,
             backoff,
             Number.isFinite(seconds)
               ? seconds * 1000
