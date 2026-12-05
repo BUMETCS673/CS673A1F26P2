@@ -6,6 +6,7 @@ import { WEATHER_TIMING } from "../../lib/config/timing.mjs";
 
 import { useEffect, useState } from 'react';
 import styles from './StationWeather.module.css';
+import { weatherPollDelay, weatherUnavailableMessage } from './weather-state.mjs';
 
 const time = value => new Date(value).toLocaleTimeString('en-US', { timeZone: DISPLAY_TIMEZONE, hour: 'numeric', minute: '2-digit' });
 const dateTime = value => new Date(value).toLocaleString('en-US', { timeZone: DISPLAY_TIMEZONE, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -32,7 +33,7 @@ function Card({ station, kind, at, unavailable, scheduled }) {
         const response = await fetch(`/api/weather?${new URLSearchParams({ station: station.id, time: String(at) })}`, { cache: 'no-store', signal: controller.signal });
         if (!response.ok) throw new Error('Weather unavailable');
         const data = await response.json();
-        if (data.refreshing) delay = WEATHER_TIMING.loadingPoll;
+        delay = weatherPollDelay(data);
         if (active) setState({ data });
       } catch (error) {
         if (active && error.name !== 'AbortError') setState({ error: true });
@@ -50,7 +51,7 @@ function Card({ station, kind, at, unavailable, scheduled }) {
     : result?.status === 'unknown_station' ? 'Weather is not mapped for this station'
     : result?.status === 'outside_business_horizon' ? 'Forecast available within the next 2 hours'
     : result?.status === 'no_forecast_coverage' ? 'No forecast available for this time'
-    : !forecast ? result?.refreshing || state.busy ? 'Loading station weather…' : 'Weather temporarily unavailable' : null;
+    : !forecast ? weatherUnavailableMessage(result, state.busy) : null;
   return <section className={styles.card} aria-label={`${kind} weather`}>
     <div className={styles.eyebrow}><span className={styles.dot} />{kind === 'Departure' ? 'Starting station' : 'Destination station'}</div>
     <h2>{station?.name ?? (kind === 'Departure' ? 'Your starting station' : 'Your destination')}</h2>

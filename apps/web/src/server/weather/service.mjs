@@ -45,6 +45,7 @@ export function createWeatherService({ config = WEATHER_CONFIG, mapping = loadRe
   const upstream = client ?? createOpenMeteoClient({ config, now });
   const cache = new Map();
   const failedRegions = new Set();
+  const failureStatuses = new Map();
   let pending = null;
   let timer = null;
   let lastRefreshAttempt = null;
@@ -58,13 +59,13 @@ export function createWeatherService({ config = WEATHER_CONFIG, mapping = loadRe
   }
   function snapshot(regionId) {
     const entry = cache.get(regionId);
-    if (!entry) return { status: "unavailable", reason: failedRegions.has(regionId) ? "refresh_failed" : "not_initialized", regionId, weather: null };
+    if (!entry) return { status: "unavailable", reason: failedRegions.has(regionId) ? "refresh_failed" : "not_initialized", regionId, upstreamStatus: failureStatuses.get(regionId) ?? null, weather: null };
     const ageMs = Math.max(0, now() - Date.parse(entry.fetchedAt));
-    if (ageMs > config.MAX_CACHE_AGE_MS) return { status: "unavailable", reason: "cache_expired", regionId, weather: null };
+    if (ageMs > config.MAX_CACHE_AGE_MS) return { status: "unavailable", reason: "cache_expired", regionId, upstreamStatus: failureStatuses.get(regionId) ?? null, weather: null };
     const failed = failedRegions.has(regionId);
     const overdue = ageMs > config.REFRESH_INTERVAL_MS;
     return { status: failed || overdue ? "stale" : "fresh", reason: failed ? "refresh_failed" : overdue ? "refresh_overdue" : null,
-      regionId, ageMs, weather: structuredClone(entry) };
+      regionId, ageMs, upstreamStatus: failureStatuses.get(regionId) ?? null, weather: structuredClone(entry) };
   }
   /** Read current and forecast weather for a station from process-local cache.
    * @param {string} stationId Canonical MBTA station ID.
@@ -101,7 +102,7 @@ export function createWeatherService({ config = WEATHER_CONFIG, mapping = loadRe
       eta > Date.parse(item.intervalStart) && eta <= Date.parse(item.intervalEnd)) ?? null;
     return { stationId, regionId, status: entry.status, reason: entry.reason, requestedTime,
       matchedForecastTime: matched.validAt, approximate: matched.validAt !== requestedTime,
-      forecast: matched, hourlyPrecipitationProbability: probability,
+      forecast: matched, upstreamStatus: entry.upstreamStatus, hourlyPrecipitationProbability: probability,
       fetchedAt: entry.weather.fetchedAt, forecastCoverage, ageMs: entry.ageMs,
       units: entry.weather.units, attribution: entry.weather.attribution };
   }
@@ -141,14 +142,19 @@ export function createWeatherService({ config = WEATHER_CONFIG, mapping = loadRe
               normalized.fetchedAt = new Date(now()).toISOString();
               cache.set(region.id, normalized);
               failedRegions.delete(region.id);
+              failureStatuses.delete(region.id);
               successes++;
             } catch (error) {
               failedRegions.add(region.id);
+              failureStatuses.set(region.id, null);
               logger.error("Weather region refresh failed", { regionId: region.id, batchIndex, message: error.message });
             }
           }
         } catch (error) {
-          for (const region of batch) failedRegions.add(region.id);
+          for (const region of batch) {
+            failedRegions.add(region.id);
+            failureStatuses.set(region.id, error.status ?? null);
+          }
           logger.error("Weather batch refresh failed", { batchIndex, regionIds: batch.map(item => item.id),
             status: error.status ?? null, message: error.message });
         }
