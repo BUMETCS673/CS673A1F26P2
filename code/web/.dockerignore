@@ -1,4 +1,4 @@
-# Allow only application inputs. Build from apps/web, never repo root.
+# Allow only application inputs. Build from code/web, never repo root.
 **
 !Dockerfile
 !package.json
