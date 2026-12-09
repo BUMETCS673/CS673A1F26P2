@@ -24,7 +24,7 @@ for folder and file responsibilities.
 
 ## Online access
 
-Open [MBTA Journey Planner](https://mbta-journey-planner.onrender.com/) to use the application online without installing it locally.
+Open [MBTA Journey Planner](https://cs673a1f26p2.onrender.com/) to use the application online without installing it locally.
 
 ## Setup
 
